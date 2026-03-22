@@ -1,0 +1,47 @@
+name: Update Rust Marketable Items
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run updater
+        run: python update_rust_items.py
+
+      - name: Check if changed
+        id: git-diff
+        run: |
+          if git diff --quiet rust.json; then
+            echo "changed=false" >> $GITHUB_OUTPUT
+            echo "Not changes in rust.json"
+          else
+            echo "changed=true" >> $GITHUB_OUTPUT
+            echo "List UPDATED!"
+          fi
+
+      - name: Commit & Push
+        if: steps.git-diff.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rust.json
+          git commit -m "chore: updated rust.json (auto ${{ github.event_name }})"
+          git push
